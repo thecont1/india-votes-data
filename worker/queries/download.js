@@ -1,6 +1,6 @@
 import { CORS } from '../shared/cors.js';
 import { getElectionById } from './elections.js';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 
 export async function handleDownload(request, env) {
   const url = new URL(request.url);
@@ -80,16 +80,17 @@ export async function handleDownload(request, env) {
     'State Code', 'State Name', 'AC No', 'AC Name', 'Candidate',
     'Party', 'EVM Votes', 'Postal Votes', 'Total Votes',
   ];
-  const data = rows.results.map(r => [
-    r.state_code, r.state_name || '', r.ac_no, r.ac_name,
-    r.candidate, r.party_abv, r.evm_votes, r.postal_votes, r.total_votes,
-  ]);
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Data');
+  ws.addRow(headers);
+  for (const r of rows.results) {
+    ws.addRow([
+      r.state_code, r.state_name || '', r.ac_no, r.ac_name,
+      r.candidate, r.party_abv, r.evm_votes, r.postal_votes, r.total_votes,
+    ]);
+  }
 
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-  XLSX.utils.book_append_sheet(wb, ws, 'Data');
-
-  const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+  const buf = await wb.xlsx.writeBuffer();
 
   // Filename
   const statePart = stateCodes.length === 1 ? `_${stateCodes[0]}` : '';
